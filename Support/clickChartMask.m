@@ -68,7 +68,7 @@ for k = 1:nPatches
     masks.(names{k}).pts  = [x y];
     masks.(names{k}).mask = poly2mask(x, y, H, W);
 end
-title(ax, 'Done', 'FontSize', 16)
+title(ax, 'Done: it is safe to close the figure window', 'FontSize', 16)
 end
 
 

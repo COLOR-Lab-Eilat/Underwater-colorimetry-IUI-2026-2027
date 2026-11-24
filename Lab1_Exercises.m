@@ -49,12 +49,12 @@ outputFolder = fullfile(courseFolder, 'Outputs', 'Lab1');
 % For our scripts, folder paths are set, you can use uigetdir or manually
 % edit for setting different paths
 
-rawPath  = fullfile(userFolder, 'raw');
+dngPath  = fullfile(userFolder, 'dng');
 tiffPath = fullfile(userFolder, 'tiff');
 pngPath  = fullfile(userFolder, 'png');
 
 % Convert all .dng files to linear .tif files   
-raw2tiff(rawPath, tiffPath);
+dng2tiff(dngPath, tiffPath);
 
 % Convert the .tif to compressed PNGs 
 % Use this function instead if you installed the parallel computing toolbox
