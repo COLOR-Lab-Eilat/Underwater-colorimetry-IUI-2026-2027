@@ -7,8 +7,13 @@ import Metashape
 import sys
 import os
 
-# Output path is read from 'Arguments' Dialogue in Metashape
-path = sys.argv[1]
+# Output folder: leave 'Arguments' empty in the Run Script dialogue and choose the
+# folder in the window that opens. A path typed in 'Arguments' still works.
+path = " ".join(sys.argv[1:]).strip().strip('"')
+if not path:
+    path = Metashape.app.getExistingDirectory("Choose the folder for the depth maps (UserData/depthmaps)")
+if not path or not os.path.isdir(path):
+    raise Exception("The depth maps were not exported, this is not an existing folder: '" + path + "'")
 
 # Select active chunk
 chunk = Metashape.app.document.chunk 
@@ -30,3 +35,5 @@ for camera in chunk.cameras:
 		compr.tiff_compression = Metashape.ImageCompression().TiffCompressionDeflate
 
 		depth.save(path + os.sep + camera.label + ".tif", compression = compr)
+
+print("Depth maps saved in " + path)

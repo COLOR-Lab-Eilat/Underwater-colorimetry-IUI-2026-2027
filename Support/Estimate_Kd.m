@@ -4,6 +4,11 @@ COPS_wl = [313, 330, 340, 380, 395, 412, 443, 465, 490, 510, 532, 555, ...
 
 z = filtered_depth';
 EvalDepth = find(round(filtered_depth) == Evaluation_depth, 1);
+if isempty(EvalDepth)
+    error('Estimate_Kd:depth', ...
+        ['Kd cannot be estimated at %g m: the light profile has no sample at this depth. ' ...
+         'Choose a whole number within the depth range of the profile.'], Evaluation_depth)
+end
 EvalDepth = z(EvalDepth);
 vQnoisy = filtered_light_profile';
 vKd2  = zeros(19, 1);

@@ -1,4 +1,4 @@
-% June 8, 2023 modified January 22, 2024
+    % June 8, 2023 modified January 22, 2024
 % Modified November 2026
 % Underwater Colorimetry Course @ IUI Eilat
 
@@ -25,15 +25,18 @@ clear; close all; clc;
 % if you launch this code from any folder other than the main course's
 % repository folder, use the following function instead:
 % courseFolder = uigetdir;
-
 courseFolder = fileparts(mfilename('fullpath'));
+
 if isempty(courseFolder) || ~isfolder(fullfile(courseFolder, 'Support'))
     courseFolder = fileparts(matlab.desktop.editor.getActiveFilename);
 end
 addpath(genpath(fullfile(courseFolder, 'Support')))
+setFigureStyle   % all figures open big, with readable text (see Support/setFigureStyle.m)
 
 userFolder = fullfile(courseFolder, 'UserData');
 outputFolder = fullfile(courseFolder, 'Outputs', 'Lab1');
+
+disp('Setup complete. Continue to the next section.')
 
 %% Exercise 1
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -42,7 +45,7 @@ outputFolder = fullfile(courseFolder, 'Outputs', 'Lab1');
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %% Exercise 1, Part 1 - Convert RAW images to linear images
-% Converts every DNG image in UserData/dng (your images and the two samples, to:
+% Converts every DNG image in UserData/dng (your images and the two samples) to:
 %   - a full-size linear .tif in UserData/tiff
 %   - a smaller linear .png in UserData/png
 
@@ -93,7 +96,7 @@ I = im2double(imread(fullfile(courseFolder, 'UserData', imageFolder, imageName))
 
 B = 2;       % Edit to your liking; display only
 figure; imshow(I*B)
-title('Linear image', 'fontsize', 20)  % >>> EDIT: Change 
+title('Linear image', 'fontsize', 20)  % >>> EDIT: change to 'Non-linear image' for the JPG
 
 
 %% Exercise 2, Step 2 - Load the color chart data
@@ -113,7 +116,7 @@ neutralTarget  = [89.57 57.76 35.15 19.44 9.08 3.43]./100;
 
 
 %% Exercise 2, Step 3 - Mark the patches
-% 1. Click the 4 corners of the chart, starting non the top left corner, clockwise.
+% 1. Click the 4 corners of the chart, starting from the top left corner, clockwise.
 % 2. Click the center of each patch, row by row, left to right.
 % Backspace or right-click undoes the last click. The display is brightened (3).
 masks = clickChartMask(I, colors, 3, 0.25);   % 3 = display brightness only; 0.25 = averaging window size
@@ -124,6 +127,8 @@ save(fullfile(courseFolder, 'UserData', 'masks_struct.mat'), 'masks');
 
 %% Exercise 2, Step 4 - Plot RGB vs. Y of the gray patches
 % If the sensor is linear, each channel lies on a straight line.
+% getPatchValues averages the pixels inside the mask of
+% each gray patch, separately for R, G and B. (quick self check: why?)
 neutralValues = getPatchValues(I, masks, neutralPatches, colors);   % 3 x 6: R, G, B of each gray patch
 
 figure;
@@ -170,8 +175,8 @@ fprintf('Figure saved to %s\n', save_path_ex2);
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Start with Nikon under D65. Then change these two lines and rerun the
 % exercise for the other three combinations.
-cameraFile       = 'Canon_1Ds-Mk-II_estimated.csv';   % >>> EDIT: 'Nikon_D90_estimated.csv' or 'Canon_1Ds-Mk-II_estimated.csv'
-Illuminant_index = 2;                                 % >>> EDIT: 1 = D65 (daylight), 2 = A (incandescent)
+cameraFile       = 'Nikon_D90_estimated.csv';         % >>> EDIT: 'Nikon_D90_estimated.csv' or 'Canon_1Ds-Mk-II_estimated.csv'
+Illuminant_index = 1;                                 % >>> EDIT: 1 = D65 (daylight), 2 = A (incandescent)
 
 %% Step 2 - Load the reflectances %%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -257,6 +262,8 @@ rgb_wb  = 0.09*rgb./repmat(wbpatch, [size(rgb,1), 1]);
 % Illuminant names, used in the figure title
 illuminantNames = {'D65', 'A'};
 
+% visualizeColorChecker (a course function) arranges the 24 RGB triplets as
+% an image of the chart.
 % mat2gray stretches the raw RGB to [0,1] for display. The white balanced
 % values are already scaled, so they are shown as they are.
 mcc    = visualizeColorChecker(mat2gray(rgb));

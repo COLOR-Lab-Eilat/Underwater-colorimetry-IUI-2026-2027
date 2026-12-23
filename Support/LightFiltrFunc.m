@@ -45,6 +45,14 @@ Edz_pitch = unfiltered_dataset(:,6);
 start_idx = find(round(depth) == start_depth_for_eval, 1);
 end_idx = find(round(depth) == stop_depth_for_eval, 1);
 
+% Both depths have to exist in the cast, the first above the last
+if isempty(start_idx) || isempty(end_idx) || start_idx >= end_idx
+    error('LightFiltrFunc:depthRange', ...
+        ['The depth range %g to %g m cannot be used. Both depths must be whole numbers ' ...
+         'within the depth range of the cast, the first smaller than the last.'], ...
+        start_depth_for_eval, stop_depth_for_eval)
+end
+
 clr_ind = 1;
 for i = start_idx:end_idx
     if abs(Ed0_roll(i,1)) < deg_filter && abs(Ed0_pitch(i,1)) < deg_filter
@@ -56,6 +64,15 @@ for i = start_idx:end_idx
         end
     end
 end
+
+% The tilt limit can be so strict that no sample is left
+if clr_ind == 1
+    error('LightFiltrFunc:noSamples', ...
+        ['No sample between %g and %g m has a roll and pitch smaller than %g degrees ' ...
+         'in both sensors. Use a larger tilt limit.'], ...
+        start_depth_for_eval, stop_depth_for_eval, deg_filter)
+end
+
 Light_profile = log(filtered_Ed0./filtered_Edz);
 
 end
