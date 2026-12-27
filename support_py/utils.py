@@ -184,7 +184,7 @@ def setFigureStyle():
     white background, font size and line width, and how figures are saved."""
     matplotlib.rcParams.update({
         "figure.figsize": (12, 7),
-        "figure.dpi": 80,
+        "figure.dpi": 160,
         "figure.facecolor": "w",
         "axes.facecolor": "w",
         "font.size": 13,

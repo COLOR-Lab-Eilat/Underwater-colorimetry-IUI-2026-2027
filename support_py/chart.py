@@ -72,6 +72,23 @@ window.uwcPickPoints = function (args) {
           var h = args.half * scale;
           ctx.fillStyle = 'rgba(0,255,0,0.4)'; ctx.strokeStyle = 'rgb(0,255,0)'; ctx.lineWidth = 1.5;
           ctx.fillRect(px - h, py - h, 2 * h, 2 * h); ctx.strokeRect(px - h, py - h, 2 * h, 2 * h);
+        } else if (args.kind === 'patchCorners') {
+          ctx.strokeStyle = 'rgb(0,255,0)'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px + 6, py);
+          ctx.moveTo(px, py - 6); ctx.lineTo(px, py + 6); ctx.stroke();
+          if (k % 4 === 3) {
+            // Fourth corner of a patch: paint the area between its corners, taken in order around their center
+            var quad = [], cx = 0, cy = 0;
+            for (var j = k - 3; j <= k; j++) {
+              quad.push([(points[j][0] - 0.5) * scale, (points[j][1] - 0.5) * scale]);
+              cx += quad[quad.length - 1][0] / 4; cy += quad[quad.length - 1][1] / 4;
+            }
+            quad.sort(function (a, b) { return Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx); });
+            ctx.fillStyle = 'rgba(0,255,0,0.4)';
+            ctx.beginPath(); ctx.moveTo(quad[0][0], quad[0][1]);
+            for (var q = 1; q < 4; q++) { ctx.lineTo(quad[q][0], quad[q][1]); }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          }
         } else {
           ctx.strokeStyle = 'yellow'; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.moveTo(px - 9, py); ctx.lineTo(px + 9, py);
@@ -162,7 +179,7 @@ def _click_points_window(shown, prompt, n):
             "A window for clicking could not be opened on this computer. "
             "Run the notebook on Google Colab, or give the click positions with the clicks input.")
     try:
-        fig, ax = plt.subplots(figsize=(13, 8))
+        fig, ax = plt.subplots(figsize=(13, 8), dpi=80)
         ax.imshow(np.clip(shown, 0, 1))
         ax.axis("off")
         ax.set_title(prompt + "\nBackspace or right-click undoes the last click.", fontsize=16)
@@ -181,7 +198,15 @@ def _click_points(shown, prompt, titles, kind, half, done_text):
     return _click_points_window(shown, prompt, len(titles))
 
 
-def clickChartMask(I, colors, brightness=1, patchSize=0.35, clicks=None):
+def _order_corners(points):
+    """Orders 4 points around their center, so that they form a simple polygon
+    in whatever order they were clicked."""
+    points = np.asarray(points, dtype=float).reshape(4, 2)
+    center = points.mean(axis=0)
+    return points[np.argsort(np.arctan2(points[:, 1] - center[1], points[:, 0] - center[0]))]
+
+
+def clickChartMask(I, colors, brightness=1, patchSize=0.35, method="center", clicks=None):
     """Marks the patches of a color chart with mouse clicks.
 
     masks = clickChartMask(I, colors) asks for two sets of clicks on image I:
@@ -195,6 +220,13 @@ def clickChartMask(I, colors, brightness=1, patchSize=0.35, clicks=None):
     brightness (default 1) brightens the display only.
     patchSize  (default 0.35) is the side of each square mask, as a fraction
                of the distance between patch centers.
+    method     (default 'center') chooses how a patch is marked in Step 2:
+               'center'  - one click at the center of the patch. The mask is a
+                           square of side patchSize around the click.
+               'corners' - four clicks, one at each corner of the patch, in any
+                           order. The mask is the whole area between them.
+                           Pixels of I that are completely black (R = G = B = 0)
+                           are left out of the mask. patchSize is not used.
 
     masks[name].mask is a True/False mask the size of I, and masks[name].pts
     are its corners in I (x, y in pixels, 0-based).
@@ -205,13 +237,18 @@ def clickChartMask(I, colors, brightness=1, patchSize=0.35, clicks=None):
 
         I = readImage('anyImage.png') / 65535
         masks = clickChartMask(I, colors, 3, 0.25)
+        masks = clickChartMask(I, colors, 3, method='corners')
 
     clicks (optional) gives the click positions in place of the mouse: a
-    struct with the fields corners (4 x 2) and centers (one row for each
-    patch, on the straightened chart).
+    struct with the field corners (4 x 2) and, on the straightened chart,
+    the field centers (one row for each patch) or, for the corners method,
+    patchCorners (four rows for each patch).
     """
     I = np.asarray(I)
     assert I.ndim == 3 and I.shape[2] == 3, "I must be an RGB image."
+    if method not in ("center", "corners"):
+        raise ValueError("method must be 'center' or 'corners'.")
+    byCorners = method == "corners"
     colors = np.asarray(colors, dtype=object)
     nRows, nCols = colors.shape
     nPatches = nRows * nCols
@@ -238,10 +275,25 @@ def clickChartMask(I, colors, brightness=1, patchSize=0.35, clicks=None):
     tform = cv2.getPerspectiveTransform(
         corners, np.float32([[0, 0], [outW - 1, 0], [outW - 1, outH - 1], [0, outH - 1]]))
 
-    # Step 2: patch centers
+    # Step 2: patch centers, or the 4 corners of every patch
     half = patchSize * np.mean([outW / nCols, outH / nRows]) / 2
     square = half * np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], dtype=float)
-    if clicks is not None:
+    if byCorners:
+        if clicks is not None:
+            patchCorners = clicks["patchCorners"]
+        else:
+            patchCorners = _click_points(
+                cv2.warpPerspective(shown, tform, (outW, outH)),
+                "Step 2: click the 4 corners of each of the %d patches, patch by patch, row by row, starting at %s"
+                % (nPatches, names[0]),
+                ["Step 2: patch %d of %d: %s (row %d, column %d) - click corner %d of 4"
+                 % (k, nPatches, names[k - 1], int(np.ceil(k / nCols)), (k - 1) % nCols + 1, corner)
+                 for k in range(1, nPatches + 1) for corner in range(1, 5)],
+                "patchCorners", 0.0, "Done: all the patches are marked")
+        patchCorners = np.asarray(patchCorners, dtype=float).reshape(nPatches, 4, 2)
+        flatPts = [_order_corners(patchCorners[k]) for k in range(nPatches)]
+        notBlack = (I > 0).any(axis=2)
+    elif clicks is not None:
         centers = clicks["centers"]
     else:
         centers = _click_points(
@@ -251,16 +303,21 @@ def clickChartMask(I, colors, brightness=1, patchSize=0.35, clicks=None):
              % (k, nPatches, names[k - 1], int(np.ceil(k / nCols)), (k - 1) % nCols + 1)
              for k in range(1, nPatches + 1)],
             "patches", half, "Done: all the patches are marked")
-    centers = np.asarray(centers, dtype=float).reshape(nPatches, 2)
+    if not byCorners:
+        centers = np.asarray(centers, dtype=float).reshape(nPatches, 2)
+        flatPts = [centers[k] + square for k in range(nPatches)]
 
     # Map the masks back to the original image
     inverse = np.linalg.inv(tform)
     masks = Struct()
     for k in range(nPatches):
-        pts = cv2.perspectiveTransform((centers[k] + square)[None, :, :], inverse)[0]
+        pts = cv2.perspectiveTransform(flatPts[k][None, :, :], inverse)[0]
         mask = np.zeros((H, W), dtype=np.uint8)
         cv2.fillPoly(mask, [np.rint(pts).astype(np.int32)], 1)
-        masks[names[k]] = Struct(pts=pts, mask=mask.astype(bool))
+        mask = mask.astype(bool)
+        if byCorners and (mask & notBlack).any():
+            mask = mask & notBlack          # completely black pixels are left out
+        masks[names[k]] = Struct(pts=pts, mask=mask)
     return masks
 
 

@@ -8,12 +8,11 @@ Usage:
 
 Underwater Colorimetry Course @ IUI Eilat
 """
-from . import utils as _utils, light as _light, color as _color, chart as _chart, raw as _raw
+from . import utils as _utils, color as _color, chart as _chart, raw as _raw
 from .utils import *
-from .light import *
 from .color import *
 from .chart import *
 from .raw import *
 from .course import setup
 
-__all__ = _utils.__all__ + _light.__all__ + _color.__all__ + _chart.__all__ + _raw.__all__ + ["setup"]
+__all__ = _utils.__all__ + _color.__all__ + _chart.__all__ + _raw.__all__ + ["setup"]
